@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Talent Density vs Picking Skill</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Instrument+Serif:ital@0;1&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --border: #1e1e2e;
+    --text: #e0ddd5;
+    --muted: #6b6878;
+    --orange: #f4845f;
+    --blue: #7ec8e3;
+    --gold: #d4a843;
+    --green: #6bcb77;
+    --red: #e05263;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+  }
+
+  .container {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 44px 24px 60px;
+  }
+
+  h1 {
+    font-family: 'Instrument Serif', serif;
+    font-size: 2.4rem;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    margin-bottom: 6px;
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 0.76rem;
+    margin-bottom: 32px;
+    line-height: 1.6;
+    max-width: 740px;
+  }
+
+  .orange { color: var(--orange); }
+  .blue { color: var(--blue); }
+  .gold { color: var(--gold); }
+  .green { color: var(--green); }
+  .red { color: var(--red); }
+
+  .box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 18px 24px;
+    margin-bottom: 16px;
+  }
+
+  .box .label {
+    color: var(--muted);
+    font-size: 0.62rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 10px;
+  }
+
+  .box .row {
+    margin-bottom: 4px;
+    font-size: 0.76rem;
+    line-height: 1.8;
+  }
+
+  .box .big {
+    font-family: 'Instrument Serif', serif;
+    font-size: 1.15rem;
+  }
+
+  .glossary {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 3px 18px;
+    font-size: 0.73rem;
+    line-height: 1.7;
+  }
+
+  .glossary .sym {
+    font-family: 'Instrument Serif', serif;
+    font-size: 0.95rem;
+    text-align: right;
+  }
+
+  .glossary .def { color: var(--muted); }
+
+  .scale-row {
+    display: flex; align-items: center; gap: 4px;
+    font-size: 0.65rem; margin-top: 6px; color: var(--muted);
+  }
+
+  .scale-bar-o { flex:1; height:6px; border-radius:3px; background: linear-gradient(to right, var(--border), var(--orange)); }
+  .scale-bar-b { flex:1; height:6px; border-radius:3px; background: linear-gradient(to right, var(--border), var(--blue)); }
+
+  .controls-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .ctl {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+  }
+
+  .ctl label {
+    display: block; color: var(--muted);
+    font-size: 0.52rem; text-transform: uppercase;
+    letter-spacing: 0.1em; margin-bottom: 4px; line-height: 1.3;
+  }
+
+  .ctl .val {
+    font-size: 1.15rem;
+    font-family: 'Instrument Serif', serif;
+    margin-bottom: 3px;
+  }
+
+  .ctl .sub { font-size: 0.54rem; color: var(--muted); margin-top: 2px; }
+
+  input[type="range"] {
+    -webkit-appearance: none; width: 100%; height: 3px;
+    background: var(--border); border-radius: 2px; outline: none;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 14px;
+    border-radius: 50%; background: var(--text);
+    cursor: pointer; border: 2px solid var(--bg);
+  }
+
+  .chart-box {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 24px 20px 16px; margin-bottom: 16px;
+    position: relative;
+  }
+
+  .chart-box .title {
+    font-size: 0.62rem; text-transform: uppercase;
+    letter-spacing: 0.1em; color: var(--muted); margin-bottom: 14px;
+  }
+
+  .chart-box .drag-hint {
+    position: absolute; top: 22px; right: 24px;
+    font-size: 0.58rem; color: var(--muted); opacity: 0.6;
+  }
+
+  canvas { width: 100%; height: auto; display: block; }
+
+  .cohort-row { display: flex; align-items: center; margin-bottom: 8px; gap: 12px; }
+  .cohort-label { width: 60px; font-size: 0.64rem; text-align: right; flex-shrink: 0; line-height: 1.3; }
+  .cohort-track { flex: 1; height: 28px; background: var(--border); border-radius: 4px; overflow: hidden; display: flex; }
+  .cohort-fill {
+    height: 100%; display: flex; align-items: center; justify-content: center;
+    font-size: 0.65rem; font-weight: 500; transition: width 0.15s ease; min-width: 2px;
+  }
+  .cohort-fill span { white-space: nowrap; padding: 0 5px; }
+
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px 6px; text-align: center;
+  }
+  .card .num { font-family: 'Instrument Serif', serif; font-size: 1.3rem; margin-bottom: 2px; }
+  .card .lbl {
+    color: var(--muted); font-size: 0.48rem;
+    text-transform: uppercase; letter-spacing: 0.06em; line-height: 1.4;
+  }
+
+  .insight {
+    padding: 16px 20px; background: var(--surface);
+    border: 1px solid var(--border); border-left: 3px solid var(--gold);
+    border-radius: 8px; font-size: 0.72rem; color: var(--muted); line-height: 1.7;
+  }
+  .insight strong { color: var(--text); }
+
+  @media (max-width: 700px) {
+    .controls-grid { grid-template-columns: 1fr; }
+    .cards { grid-template-columns: 1fr 1fr; }
+    h1 { font-size: 1.7rem; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Talent Density vs Picking Skill</h1>
+  <p class="subtitle">
+    <span class="orange">d</span> = what % of the pool is talented.
+    <span class="blue">σ</span> = skill at correctly classifying any candidate.
+    <strong>Precision</strong> — the quality of your picks — depends on both via Bayes' theorem.
+    Drag the handles on the chart or use the sliders — they do the same thing.
+  </p>
+
+  <div class="box">
+    <div class="label">Notation</div>
+    <div class="glossary">
+      <div class="sym">M</div><div class="def">Total member pool</div>
+      <div class="sym gold">S</div><div class="def">Winners ⊂ M</div>
+      <div class="sym orange">d</div><div class="def">
+        Talent density (d = S / M) — the base rate
+        <div class="scale-row">0% <div class="scale-bar-o"></div> 100%</div>
+      </div>
+      <div class="sym">C</div><div class="def">Cohort — how many the team picks from M</div>
+      <div class="sym green">W</div><div class="def">True positives — picked and in S (W = C ∩ S)</div>
+      <div class="sym red">L</div><div class="def">False positives — picked but not in S (L = C − W)</div>
+      <div class="sym blue">σ</div><div class="def">
+        Picking skill — P(correctly classify any candidate)
+        <div class="scale-row">50% = coin flip <div class="scale-bar-b"></div> 100% = oracle</div>
+      </div>
+    </div>
+    <div style="margin-top:10px; font-size:0.68rem; color:var(--muted); line-height:1.6;">
+      σ implies: TPR = σ (spot a winner) and TNR = σ (reject a non-winner), so FPR = 1 − σ.
+      At σ = 50%, TPR = FPR = 50% → random. At σ = 100%, TPR = 100%, FPR = 0% → perfect.
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="label">The Bayesian model</div>
+    <div class="row"><strong>The team is a test</strong> with skill σ. They evaluate each candidate and say "pick" or "pass."</div>
+    <div class="row" style="margin-left:16px; margin-top:4px;">
+      P(pick | winner) = σ &nbsp;&nbsp;&nbsp; P(pick | non-winner) = 1 − σ
+    </div>
+    <div class="row" style="margin-top:8px;">
+      <span class="big">Precision = d · σ / (d · σ + (1−d)(1−σ))</span>
+    </div>
+    <div class="row" style="margin-top:8px; color:var(--muted); font-size:0.70rem;">
+      <strong style="color:var(--text)">Why density dominates:</strong> both d and σ appear symmetrically in the formula,
+      but their operating ranges are very different. Density d is typically small (2–10%) while skill σ is large (60–80%).
+      A +1pp increase in d is a large <em>relative</em> change (e.g. 5%→6% = +20% relative),
+      while +1pp in σ is a small relative change (e.g. 70%→71% = +1.4% relative).
+      The formula is nonlinear — small absolute moves matter more where the value is small.
+    </div>
+    <div class="row" style="margin-top:8px;">Expected hits in cohort C:</div>
+    <div class="row" style="margin-left:16px;">
+      <span class="big">E[W] = C · d · σ / (d · σ + (1−d)(1−σ))</span>
+    </div>
+    <div class="row" style="margin-top:8px;">Fisher's Noncentral Hypergeometric with ω = σ / (1−σ):</div>
+    <div class="row" style="margin-left:16px;">
+      <span class="big">P(W=w) = nCr(S,w) · nCr(M−S, C−w) · ω<sup>w</sup> / Z(ω)</span>
+    </div>
+  </div>
+
+  <div class="controls-grid" style="grid-template-columns: repeat(4, 1fr);">
+    <div class="ctl">
+      <label>Pool size M</label>
+      <div class="val" id="m-val">200</div>
+      <input type="range" id="m-slider" min="50" max="500" value="200" step="10">
+    </div>
+    <div class="ctl">
+      <label>Talent density d</label>
+      <div class="val orange" id="d-val">5%</div>
+      <input type="range" id="d-slider" min="1" max="50" value="5" step="1">
+    </div>
+    <div class="ctl">
+      <label>Picking skill σ</label>
+      <div class="val blue" id="s-val">70%</div>
+      <input type="range" id="s-slider" min="50" max="100" value="70" step="1">
+    </div>
+    <div class="ctl">
+      <label>Cohort C</label>
+      <div class="val" id="c-val">20</div>
+      <input type="range" id="c-slider" min="5" max="60" value="20" step="1">
+    </div>
+  </div>
+
+  <div class="chart-box">
+    <div class="title">Precision = P(winner | pick) — drag <span class="orange">●</span> along d, drag <span class="blue">●</span> along σ</div>
+    <canvas id="chart-precision" width="900" height="420"></canvas>
+  </div>
+
+  <div class="chart-box">
+    <div class="title">E[W] (expected winners in cohort C)</div>
+    <canvas id="chart-ew" width="900" height="360"></canvas>
+  </div>
+
+  <div class="box">
+    <div class="label">Cohort composition (C = W + L)</div>
+    <div id="cohort-bars"></div>
+  </div>
+
+  <div class="cards" id="cards-area"></div>
+  <div class="insight" id="insight"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+function lgamma(x) {
+  if (x <= 0) return 0;
+  const c = [0.99999999999980993,676.5203681218851,-1259.1392167224028,
+    771.32342877765313,-176.61502916214059,12.507343278686905,
+    -0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+  let t = c[0];
+  for (let i = 1; i < 9; i++) t += c[i] / (x - 1 + i);
+  const tmp = x + 6.5;
+  return 0.5 * Math.log(2 * Math.PI) + (x - 0.5) * Math.log(tmp) - tmp + Math.log(t);
+}
+
+function lchoose(n, k) {
+  if (k < 0 || k > n) return -Infinity;
+  if (k === 0 || k === n) return 0;
+  return lgamma(n + 1) - lgamma(k + 1) - lgamma(n - k + 1);
+}
+
+function prec(d, s) {
+  const num = d * s;
+  const den = d * s + (1 - d) * (1 - s);
+  return den > 0 ? num / den : 0;
+}
+
+function computeEW(M, d, sigma, C) {
+  const S = Math.round(d * M);
+  const F = M - S;
+  const omega = Math.max(sigma / (1 - sigma + 1e-12), 0.001);
+  const wMin = Math.max(0, C - F);
+  const wMax = Math.min(C, S);
+  const logO = Math.log(omega);
+  const logVals = [];
+  let maxLog = -Infinity;
+  for (let w = wMin; w <= wMax; w++) {
+    const lp = lchoose(S, w) + lchoose(F, C - w) + w * logO;
+    logVals.push({ w, lp });
+    if (lp > maxLog) maxLog = lp;
+  }
+  let sum = 0, ew = 0;
+  for (const { w, lp } of logVals) {
+    const p = Math.exp(lp - maxLog);
+    sum += p;
+    ew += w * p;
+  }
+  return ew / sum;
+}
+
+// ── State ──
+const dSl = $('d-slider'), sSl = $('s-slider'), cSl = $('c-slider'), mSl = $('m-slider');
+
+function getD() { return parseInt(dSl.value) / 100; }
+function getS() { return parseInt(sSl.value) / 100; }
+function getC() { return parseInt(cSl.value); }
+function getM() { return parseInt(mSl.value); }
+
+// Chart ranges
+const dMin = 0.01, dMax = 0.50;
+const sMin = 0.50, sMax = 1.00;
+const N = 200;
+
+// ── Drawing ──
+function setupCanvas(id) {
+  const canvas = $(id);
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
+  ctx.scale(dpr, dpr);
+  return { canvas, ctx, CW: rect.width, CH: rect.height };
+}
+
+let chartMeta = {}; // shared for hit-testing
+
+function drawChart(canvasId, yLabel, yFmt, valFnD, valFnS) {
+  const { canvas, ctx, CW, CH } = setupCanvas(canvasId);
+  const d = getD(), sigma = getS();
+  const pad = { top: 24, right: 24, bottom: 52, left: 58 };
+  const cw = CW - pad.left - pad.right, ch = CH - pad.top - pad.bottom;
+
+  // Compute curves
+  const curveD = [], curveS = [];
+  let yMin = Infinity, yMax = -Infinity;
+  for (let i = 0; i <= N; i++) {
+    // Orange: sweep d from dMin to dMax, hold σ fixed
+    const dv = dMin + (i / N) * (dMax - dMin);
+    const vd = valFnD(dv, sigma);
+    curveD.push(vd);
+
+    // Blue: sweep σ from sMin to sMax, hold d fixed
+    const sv = sMin + (i / N) * (sMax - sMin);
+    const vs = valFnS(d, sv);
+    curveS.push(vs);
+
+    yMin = Math.min(yMin, vd, vs);
+    yMax = Math.max(yMax, vd, vs);
+  }
+  const yPd = Math.max((yMax - yMin) * 0.12, 0.005);
+  yMin = Math.max(yMin - yPd, 0);
+  yMax = yMax + yPd;
+
+  function toX(t) { return pad.left + t * cw; }
+  function toY(v) { return pad.top + ch - ((v - yMin) / (yMax - yMin)) * ch; }
+
+  // Grid
+  ctx.strokeStyle = '#1e1e2e'; ctx.lineWidth = 1;
+  for (let i = 0; i <= 5; i++) {
+    const y = pad.top + (ch / 5) * i;
+    ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(pad.left + cw, y); ctx.stroke();
+  }
+
+  ctx.fillStyle = '#6b6878'; ctx.font = '10px "DM Mono",monospace';
+  ctx.textAlign = 'right';
+  for (let i = 0; i <= 5; i++) {
+    const v = yMax - (yMax - yMin) * (i / 5);
+    ctx.fillText(yFmt(v), pad.left - 10, pad.top + (ch / 5) * i + 4);
+  }
+
+  // Dual X-axis labels
+  ctx.textAlign = 'center';
+  for (let i = 0; i <= 5; i++) {
+    const t = i / 5;
+    const dv = dMin + t * (dMax - dMin);
+    const sv = sMin + t * (sMax - sMin);
+    const x = pad.left + t * cw;
+    ctx.fillStyle = '#f4845f';
+    ctx.fillText((dv * 100).toFixed(0) + '%', x, CH - pad.bottom + 18);
+    ctx.fillStyle = '#7ec8e3';
+    ctx.fillText((sv * 100).toFixed(0) + '%', x, CH - pad.bottom + 32);
+  }
+  ctx.fillStyle = '#f4845f'; ctx.textAlign = 'right';
+  ctx.fillText('d →', pad.left + cw, CH - pad.bottom + 18);
+  ctx.fillStyle = '#7ec8e3';
+  ctx.fillText('σ →', pad.left + cw, CH - pad.bottom + 32);
+
+  ctx.save(); ctx.translate(14, pad.top + ch / 2); ctx.rotate(-Math.PI / 2);
+  ctx.fillStyle = '#6b6878';
+  ctx.fillText(yLabel, 0, 0); ctx.restore();
+
+  // Shade between curves
+  ctx.globalAlpha = 0.06; ctx.fillStyle = '#f4845f'; ctx.beginPath();
+  for (let i = 0; i <= N; i++) ctx.lineTo(toX(i / N), toY(curveD[i]));
+  for (let i = N; i >= 0; i--) ctx.lineTo(toX(i / N), toY(curveS[i]));
+  ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+
+  // Curves
+  function plot(color, arr) {
+    ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.beginPath();
+    for (let i = 0; i <= N; i++) {
+      const x = toX(i / N), y = toY(arr[i]);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  plot('#f4845f', curveD);
+  plot('#7ec8e3', curveS);
+
+  // Current operating point on orange curve (d position)
+  const tD = (d - dMin) / (dMax - dMin);
+  const idxD = Math.round(tD * N);
+  const pxD = toX(tD), pyD = toY(curveD[Math.min(idxD, N)]);
+
+  // Current operating point on blue curve (σ position)
+  const tS = (sigma - sMin) / (sMax - sMin);
+  const idxS = Math.round(tS * N);
+  const pxS = toX(tS), pyS = toY(curveS[Math.min(idxS, N)]);
+
+  // Crosshairs
+  function crosshair(px, py, color) {
+    ctx.strokeStyle = color; ctx.globalAlpha = 0.3; ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(pad.left, py); ctx.lineTo(px, py); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(px, pad.top + ch); ctx.lineTo(px, py); ctx.stroke();
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+  }
+  crosshair(pxD, pyD, '#f4845f');
+  crosshair(pxS, pyS, '#7ec8e3');
+
+  // Handles
+  function handle(px, py, color, val, paramLabel, labelYOff) {
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(px, py, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#0a0a0f';
+    ctx.beginPath(); ctx.arc(px, py, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = color; ctx.font = '11px "DM Mono",monospace'; ctx.textAlign = 'left';
+    ctx.fillText(paramLabel + ' → ' + yFmt(val), px + 14, py + labelYOff);
+  }
+  handle(pxD, pyD, '#f4845f', curveD[Math.min(idxD, N)], 'd=' + (d * 100).toFixed(0) + '%', -10);
+  handle(pxS, pyS, '#7ec8e3', curveS[Math.min(idxS, N)], 'σ=' + (sigma * 100).toFixed(0) + '%', 16);
+
+  // Legend
+  ctx.font = '10px "DM Mono",monospace'; ctx.textAlign = 'left';
+  const lx = pad.left + 12, ly = pad.top + 14;
+  ctx.fillStyle = '#f4845f'; ctx.beginPath(); ctx.arc(lx, ly, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillText('sweep d (σ fixed at ' + (sigma * 100).toFixed(0) + '%)', lx + 10, ly + 4);
+  ctx.fillStyle = '#7ec8e3'; ctx.beginPath(); ctx.arc(lx, ly + 18, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillText('sweep σ (d fixed at ' + (d * 100).toFixed(0) + '%)', lx + 10, ly + 22);
+
+  // Store meta for hit-testing
+  if (canvasId === 'chart-precision') {
+    chartMeta.prec = { pad, cw, ch, toX, toY, pxD, pyD, pxS, pyS, canvas };
+  } else {
+    chartMeta.ew = { pad, cw, ch, toX, toY, pxD, pyD, pxS, pyS, canvas };
+  }
+}
+
+function render() {
+  const d = getD(), sigma = getS(), C = getC(), M = getM();
+
+  $('m-val').textContent = M;
+  $('d-val').textContent = Math.round(d * 100) + '%';
+  $('s-val').textContent = Math.round(sigma * 100) + '%';
+  $('c-val').textContent = C;
+
+  drawChart('chart-precision', 'Precision = P(winner|pick)',
+    v => (v * 100).toFixed(1) + '%',
+    (dv, s) => prec(dv, s),
+    (dv, sv) => prec(dv, sv)
+  );
+
+  drawChart('chart-ew', 'E[W]',
+    v => v.toFixed(1),
+    (dv, s) => computeEW(M, dv, s, C),
+    (dv, sv) => computeEW(M, dv, sv, C)
+  );
+
+  // Readouts
+  const basePrec = prec(d, sigma);
+  const baseEW = computeEW(M, d, sigma, C);
+  const omega = sigma / (1 - sigma + 1e-12);
+
+  function barHTML(label, lc, ew) {
+    const hPct = Math.min((ew / C) * 100, 100);
+    const hL = ew >= 0.5 ? `W=${ew.toFixed(1)}` : '';
+    const lV = C - ew;
+    const lL = lV >= 0.5 ? `L=${lV.toFixed(1)}` : '';
+    return `<div class="cohort-row">
+      <div class="cohort-label" style="color:${lc}">${label}</div>
+      <div class="cohort-track">
+        <div class="cohort-fill" style="width:${hPct}%;background:#6bcb77;"><span>${hL}</span></div>
+        <div class="cohort-fill" style="width:${100-hPct}%;background:#e05263;"><span>${lL}</span></div>
+      </div>
+    </div>`;
+  }
+
+  $('cohort-bars').innerHTML = barHTML('Current', '#d4a843', baseEW);
+
+  $('cards-area').innerHTML = `
+    <div class="card"><div class="num gold">${(basePrec * 100).toFixed(1)}%</div><div class="lbl">Precision</div></div>
+    <div class="card"><div class="num green">${baseEW.toFixed(1)}</div><div class="lbl">E[W] of C=${C}</div></div>
+    <div class="card"><div class="num red">${(C - baseEW).toFixed(1)}</div><div class="lbl">E[L] false pos.</div></div>
+    <div class="card"><div class="num" style="color:var(--text)">${omega.toFixed(1)}</div><div class="lbl">ω = σ/(1−σ)</div></div>
+  `;
+
+  // Slope comparison at current point
+  const eps = 0.001;
+  const dPrecDd = (prec(d + eps, sigma) - prec(d, sigma)) / eps;
+  const dPrecDs = (prec(d, sigma + eps) - prec(d, sigma)) / eps;
+  const ratio = dPrecDs > 0.0001 ? (dPrecDd / dPrecDs) : null;
+
+  $('insight').innerHTML = `
+    <strong>Current:</strong> d=${(d*100).toFixed(0)}%, σ=${(sigma*100).toFixed(0)}%
+    → Precision = <span class="gold">${(basePrec*100).toFixed(1)}%</span><br><br>
+    <strong>Local sensitivity:</strong>
+    ∂Precision/∂d = <span class="orange">${(dPrecDd * 100).toFixed(2)}</span>pp per 1pp of density &nbsp;&nbsp;
+    ∂Precision/∂σ = <span class="blue">${(dPrecDs * 100).toFixed(2)}</span>pp per 1pp of skill<br>
+    ${ratio !== null
+      ? `<strong class="gold">At this operating point, +1pp of pool quality is worth ${ratio.toFixed(1)}× more than +1pp of picking skill.</strong>`
+      : ''
+    }<br><br>
+    <span style="color:var(--muted)">The <span class="orange">orange curve</span> sweeps d (at fixed σ=${(sigma*100).toFixed(0)}%).
+    The <span class="blue">blue curve</span> sweeps σ (at fixed d=${(d*100).toFixed(0)}%).
+    Drag the handles or use the sliders — they're the same thing.</span>
+  `;
+}
+
+// ── Drag on both charts ──
+const precCanvas = $('chart-precision');
+const ewCanvas = $('chart-ew');
+let dragging = null;
+let activeCanvas = null;
+
+function canvasPos(e, canvas) {
+  const rect = canvas.getBoundingClientRect();
+  const cx = e.touches ? e.touches[0].clientX : e.clientX;
+  const cy = e.touches ? e.touches[0].clientY : e.clientY;
+  return { x: cx - rect.left, y: cy - rect.top };
+}
+
+function hitTestOn(pos, meta) {
+  if (!meta) return null;
+  const { pxD, pyD, pxS, pyS } = meta;
+  const distD = Math.hypot(pos.x - pxD, pos.y - pyD);
+  const distS = Math.hypot(pos.x - pxS, pos.y - pyS);
+  if (distD < 25 && distD <= distS) return 'density';
+  if (distS < 25) return 'skill';
+  return null;
+}
+
+function applyDrag(pos, meta) {
+  const { pad, cw } = meta;
+  const t = Math.max(0, Math.min(1, (pos.x - pad.left) / cw));
+  if (dragging === 'density') {
+    const dNew = dMin + t * (dMax - dMin);
+    dSl.value = Math.round(Math.max(1, Math.min(50, dNew * 100)));
+  } else {
+    const sNew = sMin + t * (sMax - sMin);
+    sSl.value = Math.round(Math.max(50, Math.min(100, sNew * 100)));
+  }
+  render();
+}
+
+function onDown(canvas, metaKey) {
+  return (e) => {
+    const meta = chartMeta[metaKey];
+    const pos = canvasPos(e, canvas);
+    dragging = hitTestOn(pos, meta);
+    if (dragging) {
+      activeCanvas = canvas;
+      e.preventDefault();
+      canvas.style.cursor = 'grabbing';
+    }
+  };
+}
+
+precCanvas.addEventListener('mousedown', onDown(precCanvas, 'prec'));
+precCanvas.addEventListener('touchstart', onDown(precCanvas, 'prec'), { passive: false });
+ewCanvas.addEventListener('mousedown', onDown(ewCanvas, 'ew'));
+ewCanvas.addEventListener('touchstart', onDown(ewCanvas, 'ew'), { passive: false });
+
+function onMoveFor(canvas, metaKey) {
+  return (e) => {
+    const meta = chartMeta[metaKey];
+    if (!dragging || activeCanvas !== canvas) {
+      const pos = canvasPos(e, canvas);
+      canvas.style.cursor = hitTestOn(pos, meta) ? 'grab' : 'default';
+      return;
+    }
+    e.preventDefault();
+    applyDrag(canvasPos(e, canvas), meta);
+  };
+}
+
+precCanvas.addEventListener('mousemove', onMoveFor(precCanvas, 'prec'));
+precCanvas.addEventListener('touchmove', onMoveFor(precCanvas, 'prec'), { passive: false });
+ewCanvas.addEventListener('mousemove', onMoveFor(ewCanvas, 'ew'));
+ewCanvas.addEventListener('touchmove', onMoveFor(ewCanvas, 'ew'), { passive: false });
+
+function onEnd() {
+  dragging = null;
+  activeCanvas = null;
+  precCanvas.style.cursor = 'default';
+  ewCanvas.style.cursor = 'default';
+}
+window.addEventListener('mouseup', onEnd);
+window.addEventListener('touchend', onEnd);
+
+[dSl, sSl, cSl, mSl].forEach(s => s.addEventListener('input', render));
+window.addEventListener('resize', render);
+render();
+</script>
+</body>
+</html>
